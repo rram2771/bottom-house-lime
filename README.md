@@ -1,5 +1,5 @@
 # Bottom House Lime 🥥
-Guyanese game night for your TV: 22 games including Uncle Coconut hangman, Finish di Tune, Draw & Act, Quiz Board, Spin di Wheel, Heads Up, Imposter, Bingo and a midnight countdown.
+Guyanese game night for your TV: 23 games including Yuh Say What?! (lip-reading), Uncle Coconut hangman, Finish di Tune, Draw & Act, Quiz Board, Spin di Wheel, Heads Up, Imposter, Bingo and a midnight countdown. Home screen switches pick Guyanese, Everyone or Mix, and Kids or Grown-ups.
 
 ## Put it online (free, GitHub Pages)
 Already uploaded to GitHub? Do only step 5.

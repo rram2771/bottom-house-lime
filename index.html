@@ -2435,6 +2435,15 @@ const SIPS = [
  "Sip if your phone has more than 3 family group chats.","Sing one line of any soca or chutney tune. Skip and you sip.","Sip if you've never seen Kaieteur in person.","Point to who is most likely to reach late. Most fingers takes a sip.",
  "Snack break. Pass something to the person on your right.","Thumb master: put your thumb on the table anytime. Last to copy sips.","Say a proverb your elders used. Can't? Sip.","Sip if you've ever fallen asleep in a hammock and missed the food."
 ];
+// ---------- EVERYONE edition words. Added after the Guyanese ones so phone codes stay the same. ----------
+const GY_COUNT=Object.values(PROMPTS).flat().length;
+const words=(kid,mode,list)=>list.split(',').map(w=>[w,kid,mode]);
+Object.assign(PROMPTS,{
+ "Animals":[...words(1,'d',"Elephant,Giraffe,Penguin,Octopus,Butterfly,Shark,Turtle,Owl,Kangaroo,Snail,Spider,Whale"),...words(1,'a',"Monkey,Frog,Chicken,Crab,Gorilla,Snake")],
+ "Everyday Things":[...words(1,'d',"Umbrella,Bicycle,Toothbrush,Pizza,Ice cream,Rocket,Snowman,Guitar,Airplane,Castle,Rainbow,Birthday cake,Traffic light,Sandcastle"),...words(0,'d',"Parking ticket,Mortgage,Coffee hangover,Blind date,Tax season")],
+ "Actions":[...words(1,'a',"Brushing teeth,Swimming,Fishing,Bowling,Playing drums,Riding a horse,Making a sandwich,Walking a dog,Jumping rope,Taking a selfie,Sneezing,Surfing"),...words(0,'a',"Parallel parking,Stuck in a work meeting,Assembling furniture,First date,Sneaking in late,Trying to remember a name")],
+ "Jobs & Characters":[...words(1,'a',"Firefighter,Chef,Astronaut,Teacher,Pirate,Robot,Superhero,Magician,Dentist,Zombie,Ballerina,Police officer"),...words(0,'a',"Bartender,Wedding planner,Real estate agent")]
+});
 </script>
 <script>
 const app=document.getElementById('app');
@@ -2472,9 +2481,9 @@ const GROUPS={
  'Tonight':[['ny','🎆',"Old Year's Night",'Countdown to midnight','r']]
 };
 const BARE=new Set();
-const homeView=()=>Object.entries(GROUPS).map(([n,g])=>`<h2>${n}</h2><div class="tiles">${g.map(t=>`<button class="tile ${t[4]}" data-a="go" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b><span>${t[3]}</span></button>`).join('')}</div>`).join('');
+const homeView=()=>switches()+Object.entries(GROUPS).map(([n,g])=>`<h2>${n}</h2><div class="tiles">${g.map(t=>`<button class="tile ${t[4]}" data-a="go" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b><span>${t[3]}</span></button>`).join('')}</div>`).join('');
 const scores=()=>`<div class="scores">${[0,1].map(t=>`<div class="team"><input aria-label="Team ${t+1} name" data-name="${t}" value="${esc(S.names[t])}"><output id="score${t}">${S.score[t]}</output><div class="row"><button data-a="score" data-t="${t}" data-n="1">+1 Point</button><button data-a="score" data-t="${t}" data-n="2">+2 Bonus</button><button class="q" data-a="score" data-t="${t}" data-n="-1" aria-label="Take away a point">−1</button></div></div>`).join('')}</div>`;
-const famToggle=()=>`<button class="q ${S.family?'on':''}" data-a="fam" data-v="1">All Ages (Kids & Adults)</button><button class="q ${S.family?'':'on'}" data-a="fam" data-v="0">Full Slang & Idioms</button>`;
+const famToggle=()=>`<button class="q ${S.family?'on':''}" data-a="fam" data-v="1">👧 Kids & family</button><button class="q ${S.family?'':'on'}" data-a="fam" data-v="0">🍷 Grown-ups</button>`;
 
 function qrHtml(){
  if(!/^https?:$/.test(location.protocol)||/claude/.test(location.hostname)||/^(localhost|127\.)/.test(location.hostname)&&!window.QRTEST)return'';
@@ -2485,9 +2494,9 @@ function qrHtml(){
 function drawView(){
  const p=D.idx===null?null:item(D.idx);
  let h=`<div class="stage">`;
- if(!p) h+=`<div class="row">${famToggle()}</div><div class="row">
+ if(!p) h+=`${switches()}<div class="row">
  ${[['random','🎲 Surprise me'],['d','✏️ Draw it'],['a','🎭 Act it out']].map(m=>`<button class="q ${D.pick===m[0]?'on':''}" data-a="pick" data-v="${m[0]}">${m[1]}</button>`).join('')}
- <select id="cat" aria-label="Category">${['All',...Object.keys(PROMPTS),...(myWords().length?['My words']:[])].map(c=>`<option ${D.cat===c?'selected':''}>${c}</option>`).join('')}</select></div>`;
+ <select id="cat" aria-label="Category">${['All',...Object.keys(PROMPTS).filter(c=>themeIdx(ALL.indexOf(PROMPTS[c][0]))),...(myWords().length?['My words']:[])].map(c=>`<option ${D.cat===c?'selected':''}>${c}</option>`).join('')}</select></div>`;
  if(!p) return h+`<p class="big">Who's going first?</p><button data-a="new">New turn</button></div>`;
  const cat=typeof D.idx==='string'?'My words':Object.keys(PROMPTS).find(c=>PROMPTS[c].includes(p));
  h+=`<div class="banner" id="banner">${D.mode==='d'?'✏️ DRAW IT':'🎭 ACT IT OUT'}</div><h2>${cat}</h2>
@@ -2504,7 +2513,7 @@ function newTurn(){
  stopTimer();
  D.mode=D.pick==='random'?'da'[rnd(2)]:D.pick;
  const mine=['All','My words'].includes(D.cat)||onlyMine()?myWords():[];
- const built=m=>onlyMine()||D.cat==='My words'?[]:ALL.map((p,i)=>i).filter(i=>ALL[i][2]===m&&(!S.family||ALL[i][1])&&(D.cat==='All'||PROMPTS[D.cat].includes(ALL[i])));
+ const built=m=>onlyMine()||D.cat==='My words'?[]:ALL.map((p,i)=>i).filter(i=>themeIdx(i)&&ALL[i][2]===m&&(!S.family||ALL[i][1])&&(D.cat==='All'||PROMPTS[D.cat].includes(ALL[i])));
  let pool=[...built(D.mode),...mine];
  if(!pool.length&&D.pick==='random'){D.mode=D.mode==='d'?'a':'d';pool=built(D.mode)}
  if(!pool.length){D.idx=null;return toast('No words for that mix. Try another category.')}
@@ -2525,15 +2534,15 @@ function startTimer(){
 function stopTimer(){clearInterval(timer);timer=null;D.running=false}
 
 function quizView(){
- const cats=Object.keys(QUIZ);
- if(Q.open){const[c,r]=Q.open,[q,a]=QUIZ[cats[c]][r];return `<div class="stage"><h2>${cats[c]}, for ${r+1}</h2><p class="big">${q}</p>${Q.answer?`<p class="big" style="color:var(--gold)">${a}</p><div class="row"><button class="g" data-a="qaward" data-t="0">${esc(S.names[0])} +${r+1}</button><button class="r" data-a="qaward" data-t="1">${esc(S.names[1])} +${r+1}</button><button class="q" data-a="qaward" data-t="-1">Nobody</button></div>`:`<button data-a="answer">Show answer</button>`}</div>`}
+ const QZ=quizSet(),cats=Object.keys(QZ);
+ if(Q.open){const[c,r]=Q.open,[q,a]=QZ[cats[c]][r];return `<div class="stage"><h2>${cats[c]}, for ${r+1}</h2><p class="big">${q}</p>${Q.answer?`<p class="big" style="color:var(--gold)">${a}</p><div class="row"><button class="g" data-a="qaward" data-t="0">${esc(S.names[0])} +${r+1}</button><button class="r" data-a="qaward" data-t="1">${esc(S.names[1])} +${r+1}</button><button class="q" data-a="qaward" data-t="-1">Nobody</button></div>`:`<button data-a="answer">Show answer</button>`}</div>`}
  return `<div class="board">${cats.map(c=>`<h3>${c}</h3>`).join('')}${[0,1,2,3,4].map(r=>cats.map((c,i)=>`<button data-a="clue" data-c="${i}" data-r="${r}" ${Q.used.includes(i+'-'+r)?'disabled':''} aria-label="${c} for ${r+1}">${r+1}</button>`).join('')).join('')}</div><div class="row"><span>Take turns picking. First team to shout answers.</span><button class="q" data-a="qreset">Reset board</button></div>`;
 }
 
 const SEG=[1,2,'BRUK',3,1,'SKIP',5,2,1,'BRUK',3,2], SC=['#0a8f4a','#ffcb2f','#d62d37','#fff8e6'];
 function wheelSvg(){const pt=a=>[100+98*Math.sin(a),100-98*Math.cos(a)].map(n=>n.toFixed(2)).join(' ');
  return `<svg id="wheel" viewBox="0 0 200 200" style="transform:rotate(${W.rot}deg)" role="img" aria-label="Prize wheel">${SEG.map((s,i)=>{const a=i*Math.PI/6,b=a+Math.PI/6,col=s==='BRUK'?'#111':s==='SKIP'?'#3b1d63':SC[i%4];return `<path d="M100 100L${pt(a)}A98 98 0 0 1 ${pt(b)}Z" fill="${col}"/><text transform="rotate(${i*30+15} 100 100)" x="100" y="26" text-anchor="middle" font-family="Lilita One,Impact,sans-serif" font-size="${typeof s==='number'?18:11}" fill="${col==='#ffcb2f'||col==='#fff8e6'?'#111':'#fff'}">${s}</text>`}).join('')}<circle cx="100" cy="100" r="16" fill="#ffcb2f" stroke="#081c36" stroke-width="4"/></svg>`}
-function newPuzzle(){let i;do{i=rnd(PHRASES.length)}while(W&&PHRASES[i][1]===W.phrase);W={cat:PHRASES[i][0],phrase:PHRASES[i][1],guessed:[],turn:W?W.turn:0,pot:[0,0],val:0,spin:false,rot:W?W.rot:0,solved:false,msg:'Spin the wheel!'}}
+function newPuzzle(){const PH=phraseSet();let i;do{i=rnd(PH.length)}while(W&&PH[i][1]===W.phrase);W={cat:PH[i][0],phrase:PH[i][1],guessed:[],turn:W?W.turn:0,pot:[0,0],val:0,spin:false,rot:W?W.rot:0,solved:false,msg:'Spin the wheel!'}}
 function wheelView(){
  if(!W)newPuzzle();
  return `<div class="stage"><h2>${W.cat}</h2><div class="puzzle">${W.phrase.split(' ').map(w=>`<div class="word">${[...w].map(c=>`<div class="ch">${W.solved||W.guessed.includes(c)?c:''}</div>`).join('')}</div>`).join('')}</div>
@@ -2553,10 +2562,10 @@ function spin(){
   if(view==='wheel')render()},window.FAST?30:3300);
 }
 
-const deck=()=>S.family?WHITES.fam:[...WHITES.fam,...WHITES.grown];
+
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 function cardsView(){
- const blacks=S.family?BLACKS.fam:[...BLACKS.fam,...BLACKS.grown];
+ const blacks=blackSet();
  if(!blacks.includes(C.black))C.black=blacks[rnd(blacks.length)];
  return `<div class="stage"><div class="row">${famToggle()}</div><div class="black big" id="black">${esc(C.black)}</div>
  <ol style="text-align:left;max-width:40em;margin:0 auto"><li>Pick a judge for this round.</li><li>Everyone else opens this page on their phone and taps Deal my hand.</li><li>Choose your funniest card and show the judge.</li><li>The judge picks a winner. Give that team a point above.</li></ol>
@@ -2595,7 +2604,7 @@ function add(t,n){S.score[t]=Math.max(0,S.score[t]+n);save()}
 let zeroArmed=0;
 
 const ACT={
- go:d=>{stopTimer();xStop();EX.deck='';if(view==='draw')D.idx=null;view=d.v;if(view==='phone')P={code:'',show:false};if(view!=='sip')L={ok:false,card:''};window.scrollTo(0,0)},
+ go:d=>{stopTimer();xStop();stopNoise();EX.deck='';if(view==='draw')D.idx=null;view=d.v;if(view==='phone')P={code:'',show:false};if(view!=='sip')L={ok:false,card:''};window.scrollTo(0,0)},
  score:d=>add(+d.t,+d.n),
  zero:()=>{if(Date.now()-zeroArmed<3000){S.score=[0,0];save();zeroArmed=0}else{zeroArmed=Date.now();toast('Tap Reset scores again to confirm')}},
  full:()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Full screen is blocked here'))}catch(e){}},
@@ -2618,17 +2627,17 @@ const ACT={
  solve:()=>{const pts=W.pot[W.turn]+3;add(W.turn,pts);W.solved=true;W.val=0;W.msg=`${S.names[W.turn]} wins ${pts}!`;beep(880,.4,'triangle')},
  pass:()=>{W.turn^=1;W.val=0;W.msg='Other team. Spin the wheel!'},
  wnew:()=>{newPuzzle();W.turn^=1},
- black:()=>{const old=C.black,b=S.family?BLACKS.fam:[...BLACKS.fam,...BLACKS.grown];do{C.black=b[rnd(b.length)]}while(C.black===old)},
+ black:()=>{const old=C.black,b=blackSet();do{C.black=b[rnd(b.length)]}while(C.black===old)},
  hand:()=>{deal();view='hand'},
  play:d=>{C.play=+d.i},
  unplay:()=>{C.play=null},
- used:()=>{const left=deck().filter(w=>!C.hand.includes(w));C.hand[C.play]=left[rnd(left.length)];C.play=null},
+ used:()=>{const left=whiteSet().filter(w=>!C.hand.includes(w));C.hand[C.play]=left[rnd(left.length)];C.play=null},
  of:()=>{L.ok=true},
  sipnext:()=>{let c;do{c=SIPS[rnd(SIPS.length)]}while(c===L.card);L.card=c},
  peek:()=>{P.direct='';P.code=document.getElementById('pin').value;P.show=true},
  hide:()=>{P.show=false;P.code='';P.direct=''}
 };
-function deal(){C.hand=shuffle(deck()).slice(0,7);C.play=null}
+function deal(){C.hand=shuffle(whiteSet()).slice(0,7);C.play=null}
 
 const VIEWS={draw:drawView,quiz:quizView,wheel:wheelView,cards:cardsView,sip:sipView};
 // ---------- MORE GAMES. Words are at the top: edit away. ----------
@@ -2651,16 +2660,16 @@ const showClock=l=>{const c=document.getElementById('xclock');if(c)c.textContent
 
 // Simple "next card" games share one screen
 const SIMPLE={wyr:['Would You Rather','Read it out. Everyone picks a side and defends it. Best argument gets the point.'],likely:['Who Most Likely To','Count to three, then everyone points. The person with the most fingers takes the joke.'],never:['Never Have I Ever','Hold up 5 fingers. Put one down if you have done it. Last one with fingers up wins.']};
-const simpleView=k=>()=>{if(EX.deck!==k){EX.deck=k;EX.i=rnd(DECKS[k].length)}return `<div class="stage"><h2>${SIMPLE[k][0]}</h2><p class="big" id="xcard">${k==='likely'?'Who is most likely to':k==='never'?'Never have I ever':''}${k==='wyr'?'':' '}${DECKS[k][EX.i]}</p><button data-a="xnext">Next card</button>${how(SIMPLE[k][1])}</div>`};
-const revealView=(k,title,rule)=>()=>{if(EX.deck!==k){EX.deck=k;EX.i=rnd(DECKS[k].length);EX.show=false}const[q,a]=DECKS[k][EX.i];return `<div class="stage"><h2>${title}</h2><p class="banner">${q}</p>${EX.show?`<p class="big" id="xans">${a}</p>`:''}<div class="row">${EX.show?'':'<button data-a="xshow">Show answer</button>'}<button class="g" data-a="xnext">Next one</button></div>${how(rule)}</div>`};
+const simpleView=k=>()=>{if(EX.deck!==k){EX.deck=k;EX.i=rnd(deck(k).length)}return `<div class="stage"><h2>${SIMPLE[k][0]}</h2><p class="big" id="xcard">${k==='likely'?'Who is most likely to':k==='never'?'Never have I ever':''}${k==='wyr'?'':' '}${deck(k)[EX.i]}</p><button data-a="xnext">Next card</button>${how(SIMPLE[k][1])}</div>`};
+const revealView=(k,title,rule)=>()=>{if(EX.deck!==k){EX.deck=k;EX.i=rnd(deck(k).length);EX.show=false}const[q,a]=deck(k)[EX.i];return `<div class="stage"><h2>${title}</h2><p class="banner">${q}</p>${EX.show?`<p class="big" id="xans">${a}</p>`:''}<div class="row">${EX.show?'':'<button data-a="xshow">Show answer</button>'}<button class="g" data-a="xnext">Next one</button></div>${how(rule)}</div>`};
 
-function scrambleWord(){const pool=ALL.filter(p=>p[1]&&/^[A-Za-z]{5,11}$/.test(p[0])).map(p=>p[0].toUpperCase());const w=pool[rnd(pool.length)];let s=w;for(let n=0;n<20&&s===w;n++)s=shuffle([...w]).join('');return[s,w]}
+function scrambleWord(){const pool=ALL.filter((p,i)=>themeIdx(i)&&p[1]&&/^[A-Za-z]{5,11}$/.test(p[0])).map(p=>p[0].toUpperCase());const w=pool[rnd(pool.length)];let s=w;for(let n=0;n<20&&s===w;n++)s=shuffle([...w]).join('');return[s,w]}
 const scrambleView=()=>{if(EX.deck!=='scr'){EX.deck='scr';EX.card=scrambleWord();EX.show=false}return `<div class="stage"><h2>Word Scramble</h2><p class="banner" id="scr">${EX.card[0]}</p>${EX.show?`<p class="big">${EX.card[1]}</p>`:''}<div class="row"><button data-a="xshow">Show answer</button><button class="g" data-a="scrnext">Next word</button></div>${how('First team to shout the real word gets a point.')}</div>`};
 
 const teamPick=()=>`<div class="row">${[0,1].map(t=>`<button class="q ${EX.team===t?'on':''}" data-a="xteam" data-t="${t}">${esc(S.names[t])}</button>`).join('')}</div>`;
 function tabooView(){if(EX.deck!=='tab'){EX.deck='tab';EX.card=null}
  return `<div class="stage"><h2>Don't Say It</h2>${EX.run?`<div class="clock" id="xclock">${EX.left}</div><p class="banner" id="tword">${EX.card[0]}</p><p class="big" style="color:#ff9aa0">Don't say: ${EX.card[1].join(', ')}</p><div class="row"><button class="g" data-a="tgot">Got it (+1)</button><button class="r" data-a="tnext">Skip or slipped</button></div>`:`<p class="big">Which team is giving clues?</p>${teamPick()}<button data-a="tstart">Start 60 seconds</button>`}${how('The clue-giver faces the screen while their team turns their backs to it (or play it on a phone). Give clues without the banned words. The other team watches for slips.')}</div>`}
-const newTaboo=()=>{EX.i=pickNew(DECKS.taboo.length,EX.i);EX.card=DECKS.taboo[EX.i]};
+const newTaboo=()=>{const l=deck('taboo');EX.i=pickNew(l.length,EX.i);EX.card=l[EX.i]};
 
 function pepperView(){if(EX.deck!=='pep'){EX.deck='pep';EX.card=null;EX.show=false}
  return `<div class="stage"><h2>Hot Pepper 🌶️</h2>${EX.run?`<p class="banner">${EX.card}</p><p class="big">Say one, pass the pepper!</p>`:EX.show?`<p class="banner">💥 PEPPER!</p><p class="big">Whoever holds it loses. Give the other team a point.</p><button data-a="pstart">Play again</button>`:`<p class="big">Grab a spoon or a ball: that's the pepper.</p><button data-a="pstart">Light the pepper</button>`}${how('Name something in the category and pass the pepper. The timer is hidden. Holding it at the bang means you lose.')}</div>`}
@@ -2668,7 +2677,7 @@ function pepperView(){if(EX.deck!=='pep'){EX.deck='pep';EX.card=null;EX.show=fal
 function headsView(){if(EX.deck!=='hu'){EX.deck='hu';EX.card=null;EX.show=false}
  const body=EX.run?`<div class="clock" id="xclock">${EX.left}</div><p class="banner" style="font-size:clamp(40px,11vw,90px)" id="hword">${esc(EX.card)}</p><div class="row"><button class="g" data-a="hgot">✔ Got it</button><button class="r" data-a="hskip">✖ Skip</button></div>`:`${EX.show?`<p class="big">Time! You got ${EX.score}.</p>`:''}<button data-a="hstart">Start 60 seconds</button>`;
  return `<div class="phone"><h2>Heads Up</h2>${body}${how('Hold the phone on your forehead, screen facing your friends. They give clues. A friend taps Got it or Skip.')}<div class="row"><button class="q" data-a="words">➕ My words</button><button class="q" data-a="go" data-v="home">Back to games</button></div></div>`}
-const headWord=()=>{const pool=[...myWords(),...(onlyMine()?[]:ALL.filter(p=>!S.family||p[1]).map(p=>p[0]))];let w;do{w=pool[rnd(pool.length)]}while(pool.length>1&&w===EX.card);EX.card=w};
+const headWord=()=>{const pool=[...myWords(),...(onlyMine()?[]:ALL.filter((p,i)=>themeIdx(i)&&(!S.family||p[1])).map(p=>p[0]))];let w;do{w=pool[rnd(pool.length)]}while(pool.length>1&&w===EX.card);EX.card=w};
 
 function impView(){const m=EX.imp;let body;
  if(m.stage==='setup')body=`<p class="big">${m.n} players</p><div class="row"><button class="q" data-a="iless" aria-label="Fewer players">−</button><button class="q" data-a="imore" aria-label="More players">+</button></div><button data-a="ideal">Deal the secret word</button>`;
@@ -2695,20 +2704,20 @@ Object.assign(VIEWS,{wyr:simpleView('wyr'),likely:simpleView('likely'),never:sim
 ['ticket','heads','imposter'].forEach(v=>BARE.add(v));
 
 Object.assign(ACT,{
- xnext:()=>{EX.i=pickNew(DECKS[EX.deck].length,EX.i);EX.show=false},
+ xnext:()=>{EX.i=pickNew(deck(EX.deck).length,EX.i);EX.show=false},
  xshow:()=>{EX.show=true},
  scrnext:()=>{EX.card=scrambleWord();EX.show=false},
  xteam:d=>{EX.team=+d.t},
  tstart:()=>{newTaboo();xTimer(60,showClock,()=>{})},
  tgot:()=>{add(EX.team,1);newTaboo()},
  tnext:()=>newTaboo(),
- pstart:()=>{EX.card=DECKS.topic[rnd(DECKS.topic.length)];EX.show=false;xTimer(20+rnd(30),()=>beep(700,.05),()=>{EX.show=true})},
+ pstart:()=>{EX.card=deck('topic')[rnd(deck('topic').length)];EX.show=false;xTimer(20+rnd(30),()=>beep(700,.05),()=>{EX.show=true})},
  hstart:()=>{EX.score=0;EX.show=false;headWord();xTimer(60,showClock,()=>{EX.show=true})},
  hgot:()=>{EX.score++;beep(880,.1);headWord()},
  hskip:()=>headWord(),
  iless:()=>{EX.imp.n=Math.max(3,EX.imp.n-1)},
  imore:()=>{EX.imp.n=Math.min(15,EX.imp.n+1)},
- ideal:()=>{const pool=ALL.filter(p=>p[1]&&p[2]==='d');Object.assign(EX.imp,{word:pool[rnd(pool.length)][0],who:rnd(EX.imp.n),at:0,open:false,stage:'pass'})},
+ ideal:()=>{const pool=ALL.filter((p,i)=>themeIdx(i)&&(!S.family||p[1])&&p[2]==='d');Object.assign(EX.imp,{word:pool[rnd(pool.length)][0],who:rnd(EX.imp.n),at:0,open:false,stage:'pass'})},
  iopen:()=>{EX.imp.open=true},
  ihide:()=>{EX.imp.open=false;if(++EX.imp.at>=EX.imp.n)EX.imp.stage='vote'},
  ireveal:()=>{EX.imp.open=true},
@@ -2769,7 +2778,7 @@ const UNCLE=[
  '<ellipse cx="58" cy="222" rx="30" ry="11" fill="#ffcb2f"/><ellipse cx="148" cy="222" rx="30" ry="11" fill="#4bb7ff"/>'
 ];
 let H=null;
-function newHang(){const pool=[...myWords(),...(onlyMine()?[]:ALL.filter(p=>p[1]&&p[0].length<=18).map(p=>p[0]))];let w;do{w=pool[rnd(pool.length)]}while(H&&pool.length>1&&w.toUpperCase()===H.word);H={word:w.toUpperCase(),got:[],miss:0,turn:H?H.turn^1:0,end:'',msg:'Pick a letter!'}}
+function newHang(){const pool=[...myWords(),...(onlyMine()?[]:ALL.filter((p,i)=>themeIdx(i)&&(!S.family||p[1])&&p[0].length<=18).map(p=>p[0]))];let w;do{w=pool[rnd(pool.length)]}while(H&&pool.length>1&&w.toUpperCase()===H.word);H={word:w.toUpperCase(),got:[],miss:0,turn:H?H.turn^1:0,end:'',msg:'Pick a letter!'}}
 const isLetter=c=>/[A-Z]/.test(c);
 function hangView(){if(!H)newHang();const hidden=c=>isLetter(c)&&!H.got.includes(c)&&!H.end;
  return `<div class="stage"><h2>Hang On, Uncle Coconut</h2><div class="hang"><svg viewBox="0 0 200 240" role="img" aria-label="Uncle Coconut, ${H.miss} of 7 pieces" class="${H.end==='lost'?'dance':''}">${UNCLE.slice(0,H.miss).join('')||'<text x="100" y="120" text-anchor="middle" font-size="60">🥥❓</text>'}</svg><div><div class="puzzle">${H.word.split(' ').map(w=>`<div class="word">${[...w].map(c=>`<div class="ch">${hidden(c)?'':esc(c)}</div>`).join('')}</div>`).join('')}</div><p class="big" id="hmsg" aria-live="polite">${esc(H.msg)}</p><p>${H.end?'':`<b>${esc(S.names[H.turn])}'s turn.</b> `}${7-H.miss} misses left</p><div class="row keys">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l=>`<button class="q" data-a="guess" data-v="${l}" ${H.got.includes(l)||H.end?'disabled':''}>${l}</button>`).join('')}</div><div class="row"><button data-a="hnew">${H.end?'Next word':'Skip word'}</button></div></div></div>${how('Teams take turns. A right letter keeps your turn. A wrong one adds a piece of Uncle and passes. Finish the word for 3 points. If Uncle is fully built, he dances away and the other team gets 1.')}</div>`}
@@ -2786,7 +2795,7 @@ DECKS.truth=["Truth: what food do you pretend to like?","Dare: talk like a radio
 Object.assign(SIMPLE,{truth:['Truth or Dare','Take turns. Answer the truth or do the dare. Anyone can pass once.']});
 VIEWS.truth=simpleView('truth');
 VIEWS.three=()=>{if(EX.deck!=='three'){EX.deck='three';EX.card=null;EX.show=false}return `<div class="stage"><h2>Name Three</h2>${EX.card?`<p class="banner">${EX.card}</p>`:'<p class="big">Ready?</p>'}${EX.run?`<div class="clock" id="xclock">${EX.left}</div>`:EX.show?'<p class="big">Time!</p>':''}${teamPick()}<div class="row"><button data-a="nstart">New topic: 10 seconds</button><button class="g" data-a="nwin">They named 3 (+1)</button></div>${how('Name three things in the topic before the 10 seconds run out.')}</div>`};
-Object.assign(ACT,{nstart:()=>{EX.card=DECKS.topic[rnd(DECKS.topic.length)];EX.show=false;xTimer(10,showClock,()=>{EX.show=true})},nwin:()=>{add(EX.team,1);xStop();EX.card=null;EX.show=false}});
+Object.assign(ACT,{nstart:()=>{EX.card=deck('topic')[rnd(deck('topic').length)];EX.show=false;xTimer(10,showClock,()=>{EX.show=true})},nwin:()=>{add(EX.team,1);xStop();EX.card=null;EX.show=false}});
 
 GROUPS['Quick guessing'].unshift(['hang','🥥','Hang On, Uncle','Team hangman','r']);
 GROUPS['Quick guessing'].push(['three','⏱️','Name Three','Ten seconds','r']);
@@ -2821,6 +2830,71 @@ Object.assign(ACT,{
  pad:()=>{openPad();return false},
  drawhere:()=>{startTimer();render();openPad();return false}
 });
+
+// ---------- EVERYONE edition + GROWN-UPS extras ----------
+if(!['gy','gen','mix'].includes(S.theme))S.theme='mix';
+const themeIdx=i=>S.theme==='mix'||(i<GY_COUNT)===(S.theme==='gy');
+const GEN={
+ wyr:["Would you rather be able to fly or be invisible?","Would you rather eat only pizza or only ice cream for a week?","Would you rather have a pet dragon or a pet dinosaur?","Would you rather live under the sea or on the moon?","Would you rather talk to animals or speak every language?","Would you rather have it always summer or always winter?","Would you rather be super strong or super fast?","Would you rather have a nose like an elephant or a neck like a giraffe?","Would you rather never do homework or never do chores?","Would you rather sneeze glitter or burp bubbles?"],
+ likely:["...forget where they parked?","...become famous by accident?","...survive a zombie movie?","...eat the last slice without asking?","...laugh at their own joke?","...get lost with the map open?","...sleep through an alarm?","...talk to a dog like a person?","...win a game show?","...cry at a cartoon?"],
+ never:["...eaten dessert before dinner.","...pretended to know a song.","...waved back at someone who wasn't waving at me.","...fallen asleep during a movie.","...sent a message to the wrong person.","...walked into a glass door.","...blamed the dog.","...worn a shirt inside out all day."],
+ truth:["Truth: what is the silliest thing you're afraid of?","Dare: act like a robot until your next turn.","Truth: which food would you ban forever?","Dare: speak in a whisper for one round.","Truth: what's the last thing that made you laugh hard?","Dare: do ten jumping jacks while naming colours."],
+ laugh:["Moo like a very polite cow.","Order a pizza in your most dramatic voice.","Walk like a penguin who is late for work.","Give a weather report as a pirate.","Be a robot whose battery is dying.","Sing the alphabet like an opera star.","Sell us an invisible vacuum cleaner.","Be a cat that hates Mondays."],
+ topic:["Animals","Pizza toppings","Things in a classroom","Made-up superhero names","Countries","Things that are cold","Sports","Things with wheels","Breakfast foods","Things at the beach","Things that make noise","Colours"],
+ proverb:[["The early bird...","catches the worm."],["Don't count your chickens...","before they hatch."],["A penny saved...","is a penny earned."],["Actions speak...","louder than words."],["Better late...","than never."],["Practice makes...","perfect."],["Don't judge a book...","by its cover."],["Too many cooks...","spoil the broth."],["When it rains...","it pours."],["Two heads...","are better than one."]],
+ emoji:[["🕷️🧍","Spider person"],["🌧️🎀","Rainbow"],["🐝🏠","Beehive"],["🌟🐟","Starfish"],["🔥🚒","Fire truck"],["🍯🌙","Honeymoon"],["☀️🌻","Sunflower"],["🧈🪰","Butterfly"],["🥶🍦","Ice cream"],["📚🐛","Bookworm"],["⛄❄️","Snowman"],["🎂🕯️","Birthday cake"]],
+ taboo:[["Pizza",["cheese","slice","Italy","oven"]],["School",["teacher","class","learn","homework"]],["Beach",["sand","ocean","swim","sun"]],["Elephant",["trunk","big","grey","ears"]],["Birthday",["cake","party","candles","age"]],["Phone",["call","text","screen","ring"]],["Snow",["cold","white","winter","ice"]],["Doctor",["hospital","sick","nurse","medicine"]],["Car",["drive","wheels","road","engine"]],["Dog",["bark","pet","puppy","walk"]],["Bed",["sleep","pillow","night","blanket"]],["Banana",["yellow","fruit","peel","monkey"]]]
+};
+const GROWN={
+ wyr:["Would you rather have your search history read aloud or your bank balance shown?","Would you rather relive your worst date or your worst job interview?","Would you rather only text in voice notes or never send one again?","Would you rather have your mother pick your partner or your ex pick your outfits?","Would you rather give up rum or give up fried food for a year?","Would you rather work one more shift tonight or wash every pot after the party?"],
+ likely:["...text their ex after two drinks?","...fake a phone call to leave early?","...start a family argument on New Year's?","...flirt their way out of a ticket?","...spend the rent money on a fête?"],
+ never:["...pretended to be sick to skip work.","...re-gifted a present.","...read a message and ignored it for a week.","...had one drink too many at a wedding.","...checked an ex's page at midnight."],
+ truth:["Truth: what's the worst date you've been on?","Dare: show the group the last photo you took.","Truth: what white lie do you tell most?","Dare: give a toast to someone you usually argue with."],
+ taboo:[["Mortgage",["house","bank","loan","pay"]],["Hangover",["drink","headache","morning","night"]],["Dating",["love","boyfriend","girlfriend","dinner"]],["Boss",["work","office","manager","job"]]]
+};
+function deck(k){const gy=DECKS[k]||[],gen=GEN[k]||[];return[...(S.theme==='gen'?gen:S.theme==='gy'?gy:[...gy,...gen]),...(S.family?[]:GROWN[k]||[])]}
+
+const QUIZ_GEN={
+ "Animal Kingdom":[["This animal says 'moo'","Cow"],["The tallest land animal","Giraffe"],["A baby frog is called this","Tadpole"],["The largest animal on Earth","Blue whale"],["The only mammal that can truly fly","Bat"]],
+ "Around the World":[["The city with the Eiffel Tower","Paris"],["The country shaped like a boot","Italy"],["The largest ocean","Pacific Ocean"],["The capital of Japan","Tokyo"],["The longest mountain range on land","The Andes"]],
+ "Science Stuff":[["The planet we live on","Earth"],["What water becomes when it freezes","Ice"],["The closest star to Earth","The Sun"],["The gas plants take in","Carbon dioxide"],["The largest planet","Jupiter"]],
+ "Numbers":[["Sides on a triangle","Three"],["Days in a leap year","366"],["Seven times eight","56"],["Minutes in a day","1,440"],["The only even prime number","Two"]],
+ "Pop & Play":[["Colour you get mixing blue and yellow","Green"],["Players on a soccer team on the field","11"],["The singer of 'Thriller'","Michael Jackson"],["Squares on a chessboard","64"],["The singer nicknamed 'Ol' Blue Eyes'","Frank Sinatra"]]
+};
+const quizSet=()=>S.theme==='gy'?QUIZ:S.theme==='gen'?QUIZ_GEN:Object.fromEntries([...Object.entries(QUIZ).slice(0,3),...Object.entries(QUIZ_GEN).slice(0,2)]);
+const PHRASES_GEN=[["Food","PEANUT BUTTER AND JELLY"],["Food","CHOCOLATE CHIP COOKIES"],["Food","SPAGHETTI AND MEATBALLS"],["Sayings","BETTER LATE THAN NEVER"],["Sayings","PRACTICE MAKES PERFECT"],["Fun","ROLLER COASTER RIDE"],["Fun","SLEEPOVER WITH FRIENDS"],["Places","THE BOTTOM OF THE SEA"],["Animals","A VERY HUNGRY HIPPO"],["Holidays","FIREWORKS AT MIDNIGHT"]];
+const phraseSet=()=>S.theme==='gy'?PHRASES:S.theme==='gen'?PHRASES_GEN:[...PHRASES,...PHRASES_GEN];
+const BLACKS_GEN={fam:["The teacher was shocked to find ____ in my backpack.","My superpower is ____.","Scientists just discovered ____ on the moon.","The secret ingredient in the school lunch is ____.","I can't go to bed without ____."],grown:["My New Year's resolution lasted until ____.","The office party was ruined by ____.","The real reason I'm single: ____."]};
+const WHITES_GEN={fam:["a dancing penguin","stinky socks","a giant marshmallow","my little brother's drawing","a unicorn with a cold","leftover pizza","a very loud burp","a rubber chicken","homework the dog ate","a sleepy sloth","glow-in-the-dark underpants","a bucket of slime"],grown:["an unread email from the boss","a gym membership nobody uses","my credit card statement","three glasses of wine","a text sent to the wrong person"]};
+const byTheme=(gy,gen)=>S.theme==='gy'?gy:S.theme==='gen'?gen:[...gy,...gen];
+const blackSet=()=>[...byTheme(BLACKS.fam,BLACKS_GEN.fam),...(S.family?[]:byTheme(BLACKS.grown,BLACKS_GEN.grown))];
+const whiteSet=()=>[...byTheme(WHITES.fam,WHITES_GEN.fam),...(S.family?[]:byTheme(WHITES.grown,WHITES_GEN.grown))];
+
+// Changing a switch restarts the games so old cards don't linger
+function fresh(){stopTimer();xStop();EX.deck='';D.idx=null;W=null;H=null;Q={used:[],open:null,answer:false};C.black=''}
+const switches=()=>`<div class="row" role="group" aria-label="Who is playing">${[['gy','🇬🇾 Guyanese'],['gen','🌎 Everyone'],['mix','🔀 Mix']].map(t=>`<button class="q ${S.theme===t[0]?'on':''}" data-a="theme" data-v="${t[0]}">${t[1]}</button>`).join('')}</div><div class="row">${famToggle()}</div>`;
+Object.assign(ACT,{theme:d=>{S.theme=d.v;save();fresh()},fam:d=>{S.family=d.v==='1';save();fresh();if(view==='hand')deal()}});
+
+// ---------- YUH SAY WHAT?! (lip reading with headphones) ----------
+const LIPS={
+ gy:["Hot pholourie","Uncle's long boots","Sweet mango","Vex auntie","Bus' coconut","Donkey cart","Black cake","Loud minibus","Fat crapaud","Sunday pepperpot","Salty fish","Clap roti"],
+ gen:["Wobbly elephant","Purple banana","Sleepy penguin","Bouncy castle","Tiny dinosaur","Silly monkey","Frozen pizza","Dancing robot","Shiny bubble","Giant sandwich","Fuzzy slipper","Noisy kitten"],
+ grown:["Who ate my leftovers","Put it on my tab","My ex is calling","Never drinking again","Your fly is open","I forgot the anniversary","Payday is too far","The boss is behind you"]
+};
+DECKS.lips=LIPS.gy;GEN.lips=LIPS.gen;GROWN.lips=LIPS.grown;
+let noise=null,noiseOff=null,loud=2;
+const LOUD=[.03,.06,.1,.16,.24];
+function stopNoise(){clearTimeout(noiseOff);if(noise){try{noise.src.stop()}catch(e){}noise=null}}
+function startNoise(){stopNoise();try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();const buf=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),d=buf.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*2.5+w*.35}
+ const src=audio.createBufferSource(),g=audio.createGain();src.buffer=buf;src.loop=true;g.gain.value=LOUD[loud];src.connect(g);g.connect(audio.destination);src.start();noise={src,g};noiseOff=setTimeout(()=>{stopNoise();if(view==='ears')render()},75000)}catch(e){toast('Sound is blocked. Play loud music instead.')}}
+const newLips=()=>{const l=deck('lips');let w;do{w=l[rnd(l.length)]}while(l.length>1&&w===EX.card);EX.card=w};
+VIEWS.lips=()=>{if(EX.deck!=='lips'){EX.deck='lips';EX.card=null}
+ return `<div class="stage"><h2>Yuh Say What?!</h2>${EX.run?`<div class="clock" id="xclock">${EX.left}</div><p class="banner" id="lip">${esc(EX.card)}</p><div class="row"><button class="g" data-a="lgot">They got it (+1)</button><button data-a="lskip">Skip</button></div>`:`<p class="big">Listener: headphones on, back to the TV.</p>${switches()}${teamPick()}<div class="row"><button data-a="lstart">Start 60 seconds</button><button class="g" data-a="ears">🎧 I'm the listener (on phone)</button></div>`}${how('The listener wears headphones playing noise. A teammate mouths the words on screen. The listener guesses by reading lips.')}</div>`};
+VIEWS.ears=()=>`<div class="phone"><h2>Listener's headphones</h2><p class="big">${noise?'🎧 Noise playing':'Plug in or pair headphones first'}</p><button class="${noise?'r':'g'}" data-a="noise">${noise?'Stop noise':'Play noise'}</button><div class="row"><button class="q" data-a="vol" data-v="-1">Quieter</button><span>Level ${loud+1} of 5</span><button class="q" data-a="vol" data-v="1">Louder</button></div><p class="note">Start low. Only as loud as needed, never painful. It stops by itself after 75 seconds.</p><button class="q" data-a="go" data-v="lips">Back</button></div>`;
+BARE.add('ears');
+Object.assign(ACT,{lstart:()=>{newLips();xTimer(60,showClock,()=>{})},lgot:()=>{add(EX.team,1);beep(880,.1);newLips()},lskip:()=>newLips(),ears:()=>{xStop();view='ears'},
+ noise:()=>{noise?stopNoise():startNoise()},vol:d=>{loud=Math.max(0,Math.min(4,loud+ +d.v));if(noise)noise.g.gain.value=LOUD[loud]}});
+GROUPS['Big team games'].push(['lips','👄','Yuh Say What?!','Read my lips','q']);
 
 // One listener for every button (event delegation)
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(ACT[b.dataset.a](b.dataset)!==false)render()});
