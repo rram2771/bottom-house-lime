@@ -71,6 +71,9 @@ nav{display:flex;gap:.5em;flex-wrap:wrap;justify-content:center;margin-bottom:1e
 .hang .big{font-size:clamp(24px,2.4vw,44px);margin:.2em 0}.hang p{margin:.3em 0}.hang .keys{margin:.4em 0}.hang .keys button{padding:.2em}
 .dance{animation:dance .5s ease-in-out infinite alternate}@keyframes dance{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
 @media(prefers-reduced-motion:reduce){.dance{animation:none}}
+#pad{position:fixed;inset:0;z-index:8;background:var(--navy);display:flex;flex-direction:column}#pad canvas{flex:1;min-height:0;width:100%;background:#fff;touch-action:none;cursor:crosshair}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px}.tools button{padding:.3em .7em;font-size:16px}.tools .dot{width:40px;height:40px;border-radius:50%;padding:0;border:2px solid #fff}
+.padclock{font:400 40px var(--head);min-width:2.2ch;text-align:center;color:var(--gold)}.padclock.low{color:#ff6b73}
 @media(max-width:600px){.scores{grid-template-columns:1fr}.board{gap:4px}.board h3{font-size:11px}.ch{font-size:19px}.puzzle{gap:.4em .8em}}
 @media(prefers-reduced-motion:reduce){.wheelbox svg{transition:none}}
 </style>
@@ -2492,9 +2495,9 @@ function drawView(){
  if(!D.running&&!D.done) h+=`<p>Everyone else look away, then tap the box. Or use a phone:</p>
  <button class="secret" data-a="reveal" id="secret">${D.shown?`${esc(p[0])}<small>${esc(p[3]||'')}<br>Tap again to hide and start the timer</small>`:'TAP TO REVEAL SECRET WORD'}</button>
  <p>📱 Phone code <span class="code" id="code">${codeOf(D.idx)}</span></p>${qrHtml()}
- <div class="row"><button class="g" data-a="start">I saw it on my phone: start 60 seconds</button><button class="q" data-a="new">Different word</button><button class="q" data-a="setup">Change settings</button></div>`;
+ <div class="row">${D.mode==='d'?'<button data-a="drawhere">🖌️ Start and draw on this screen</button>':''}<button class="g" data-a="start">I saw it on my phone: start 60 seconds</button><button class="q" data-a="new">Different word</button><button class="q" data-a="setup">Change settings</button></div>`;
  else h+=`<div class="clock" id="clock" aria-live="off">${D.left}</div><div class="bar ${D.left<=10?'low':''}" id="bar"><div style="width:${D.left/60*100}%"></div></div>
- ${D.done?`<p class="big">${D.left?'':'Time! '}It was: ${esc(p[0])}</p><div class="row"><button class="g" data-a="award" data-t="0">${esc(S.names[0])} got it</button><button class="r" data-a="award" data-t="1">${esc(S.names[1])} got it</button><button class="q" data-a="new">Nobody, next turn</button></div>`:`<div class="row"><button data-a="stop">They guessed it! Stop the clock</button></div>`}`;
+ ${D.done?`<p class="big">${D.left?'':'Time! '}It was: ${esc(p[0])}</p><div class="row"><button class="g" data-a="award" data-t="0">${esc(S.names[0])} got it</button><button class="r" data-a="award" data-t="1">${esc(S.names[1])} got it</button><button class="q" data-a="new">Nobody, next turn</button></div>`:`<div class="row">${D.mode==='d'?'<button class="g" data-a="pad">🖌️ Open drawing pad</button>':''}<button data-a="stop">They guessed it! Stop the clock</button></div>`}`;
  return h+`</div>`;
 }
 function newTurn(){
@@ -2508,15 +2511,16 @@ function newTurn(){
  let fresh=pool.filter(i=>!S.used.includes(i));
  if(!fresh.length){S.used=S.used.filter(i=>!pool.includes(i));fresh=pool}
  D.idx=fresh[rnd(fresh.length)];S.used.push(D.idx);save();
- Object.assign(D,{shown:false,left:60,running:false,done:false});
+ Object.assign(D,{shown:false,left:60,running:false,done:false});PAD.strokes=[];
 }
 function startTimer(){
  stopTimer();D.shown=false;D.running=true;const end=Date.now()+D.left*1000;beep(660,.15);
  timer=setInterval(()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));if(left===D.left)return;D.left=left;
   const c=document.getElementById('clock'),b=document.getElementById('bar');
+  const pc=document.getElementById('pclock');if(pc){pc.textContent=left;pc.classList.toggle('low',left<=10)}
   if(c){c.textContent=left;b.firstElementChild.style.width=left/60*100+'%';b.classList.toggle('low',left<=10)}
   if(left<=10&&left>0)beep(1000,.07);
-  if(!left){stopTimer();D.done=true;beep(130,1.2,'sawtooth');render()}},200);
+  if(!left){closePad();stopTimer();D.done=true;beep(130,1.2,'sawtooth');render()}},200);
 }
 function stopTimer(){clearInterval(timer);timer=null;D.running=false}
 
@@ -2787,6 +2791,36 @@ Object.assign(ACT,{nstart:()=>{EX.card=DECKS.topic[rnd(DECKS.topic.length)];EX.s
 GROUPS['Quick guessing'].unshift(['hang','🥥','Hang On, Uncle','Team hangman','r']);
 GROUPS['Quick guessing'].push(['three','⏱️','Name Three','Ten seconds','r']);
 GROUPS['Sit and chat'].push(['truth','🎲','Truth or Dare','Family safe','']);
+
+// ---------- DRAWING PAD ----------
+const PAD={strokes:[],color:'#111111',size:8,erase:false,cur:null,el:null,ctx:null,cv:null};
+const INKS=[['#111111','Black'],['#d62d37','Red'],['#0a8f4a','Green'],['#1565d8','Blue'],['#f5a800','Gold'],['#8a5a2b','Brown']];
+function padStroke(s){const c=PAD.ctx,w=PAD.cv.width,h=PAD.cv.height,px=devicePixelRatio||1;c.strokeStyle=s.color;c.lineWidth=s.size*px;c.lineCap=c.lineJoin='round';c.beginPath();s.pts.forEach(([x,y],i)=>i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h));if(s.pts.length===1)c.lineTo(s.pts[0][0]*w+.1,s.pts[0][1]*h);c.stroke()}
+function padPaint(){if(!PAD.el)return;const r=PAD.cv.getBoundingClientRect(),px=devicePixelRatio||1;PAD.cv.width=Math.round(r.width*px);PAD.cv.height=Math.round(r.height*px);PAD.strokes.forEach(padStroke)}
+function padButtons(){PAD.el.querySelectorAll('[data-p]').forEach(b=>{const p=b.dataset.p;b.classList.toggle('on',(p==='ink'&&!PAD.erase&&b.dataset.v===PAD.color)||(p==='size'&&+b.dataset.v===PAD.size)||(p==='erase'&&PAD.erase))})}
+const padPoint=e=>{const r=PAD.cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+const PADACT={ink:d=>{PAD.color=d.v;PAD.erase=false},size:d=>{PAD.size=+d.v},erase:()=>{PAD.erase=!PAD.erase},
+ undo:()=>{PAD.strokes.pop();padPaint()},clear:()=>{PAD.strokes=[];padPaint()},
+ close:()=>{closePad();render()},got:()=>{closePad();stopTimer();D.done=true;render()}};
+function openPad(){
+ if(PAD.el)return;
+ const el=PAD.el=document.createElement('div');el.id='pad';el.setAttribute('role','dialog');el.setAttribute('aria-label','Drawing pad');
+ el.innerHTML=`<div class="tools"><span class="padclock" id="pclock">${D.left}</span>${INKS.map(([v,n])=>`<button class="dot" style="background:${v}" data-p="ink" data-v="${v}" aria-label="${n}"></button>`).join('')}${[[3,'Thin'],[8,'Medium'],[18,'Thick']].map(([v,n])=>`<button class="q" data-p="size" data-v="${v}">${n}</button>`).join('')}<button class="q" data-p="erase">Eraser</button><button class="q" data-p="undo">Undo</button><button class="r" data-p="clear">Clear</button><button class="g" data-p="got">Guessed it!</button><button class="q" data-p="close">✕ Close</button></div><canvas id="padc"></canvas>`;
+ document.body.append(el);document.body.style.overflow='hidden';
+ PAD.cv=el.querySelector('canvas');PAD.ctx=PAD.cv.getContext('2d');PAD.cur=null;
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;PADACT[b.dataset.p](b.dataset);if(PAD.el)padButtons()});
+ el.addEventListener('pointerdown',e=>{if(e.target!==PAD.cv||PAD.cur||e.button>0)return;e.preventDefault();try{PAD.cv.setPointerCapture(e.pointerId)}catch(x){}
+  PAD.cur={id:e.pointerId,color:PAD.erase?'#ffffff':PAD.color,size:PAD.erase?44:PAD.size,pts:[padPoint(e)]};PAD.strokes.push(PAD.cur);padStroke(PAD.cur)});
+ el.addEventListener('pointermove',e=>{const s=PAD.cur;if(!s||s.id!==e.pointerId)return;s.pts.push(padPoint(e));padStroke({...s,pts:s.pts.slice(-2)})});
+ const up=e=>{if(PAD.cur&&PAD.cur.id===e.pointerId)PAD.cur=null};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ padPaint();padButtons();
+}
+function closePad(){if(!PAD.el)return;PAD.el.remove();PAD.el=null;PAD.cur=null;document.body.style.overflow=''}
+window.addEventListener('resize',padPaint);
+Object.assign(ACT,{
+ pad:()=>{openPad();return false},
+ drawhere:()=>{startTimer();render();openPad();return false}
+});
 
 // One listener for every button (event delegation)
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(ACT[b.dataset.a](b.dataset)!==false)render()});
