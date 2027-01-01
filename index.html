@@ -76,6 +76,12 @@ nav{display:flex;gap:.5em;flex-wrap:wrap;justify-content:center;margin-bottom:1e
 .padclock{font:400 40px var(--head);min-width:2.2ch;text-align:center;color:var(--gold)}.padclock.low{color:#ff6b73}
 @media(max-width:600px){.scores{grid-template-columns:1fr}.board{gap:4px}.board h3{font-size:11px}.ch{font-size:19px}.puzzle{gap:.4em .8em}}
 @media(prefers-reduced-motion:reduce){.wheelbox svg{transition:none}}
+.pzpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}.pzpick button{display:flex;flex-direction:column;gap:6px;padding:8px}.pzpick svg{width:100%;aspect-ratio:1;border-radius:10px}
+.pzbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0}.pzbar .on{outline:4px solid #fff8e7}.pzhelp{text-align:center;font-size:1.4rem;margin:6px}
+.pzwrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;align-items:flex-start}.pzboard{display:grid;gap:6px;width:min(94vw,52vh)}
+.pzboard button{padding:0;margin:0;aspect-ratio:1;background:none;border:0;box-shadow:none;border-radius:6px;overflow:hidden;min-width:0;min-height:0;line-height:0}.pzboard svg{width:100%;height:100%;pointer-events:none}
+.pzboard button.sel{outline:6px solid #ffcc2f;transform:scale(.93)}.pzboard button.ok{outline:3px solid #2fd47a}.pzboard.done{gap:0}.pzboard.done button{outline:0;border-radius:0}
+.pzhint{display:flex;flex-direction:column;align-items:center;gap:6px}.pzhint svg{width:min(40vw,200px);aspect-ratio:1;border-radius:8px}
 </style>
 </head>
 <body>
@@ -2481,7 +2487,7 @@ const GROUPS={
  'Tonight':[['ny','🎆',"Old Year's Night",'Countdown to midnight','r']]
 };
 const BARE=new Set();
-const homeView=()=>switches()+Object.entries(GROUPS).map(([n,g])=>`<h2>${n}</h2><div class="tiles">${g.map(t=>`<button class="tile ${t[4]}" data-a="go" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b><span>${t[3]}</span></button>`).join('')}</div>`).join('');
+const homeView=()=>switches()+Object.entries(GROUPS).map(([n,g])=>`<h2>${n}</h2><div class="tiles">${g.filter(t=>!(S.family&&t[0]==='sip')).map(t=>`<button class="tile ${t[4]}" data-a="go" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b><span>${t[3]}</span></button>`).join('')}</div>`).join('');
 const scores=()=>`<div class="scores">${[0,1].map(t=>`<div class="team"><input aria-label="Team ${t+1} name" data-name="${t}" value="${esc(S.names[t])}"><output id="score${t}">${S.score[t]}</output><div class="row"><button data-a="score" data-t="${t}" data-n="1">+1 Point</button><button data-a="score" data-t="${t}" data-n="2">+2 Bonus</button><button class="q" data-a="score" data-t="${t}" data-n="-1" aria-label="Take away a point">−1</button></div></div>`).join('')}</div>`;
 const famToggle=()=>`<button class="q ${S.family?'on':''}" data-a="fam" data-v="1">👧 Kids & family</button><button class="q ${S.family?'':'on'}" data-a="fam" data-v="0">🍷 Grown-ups</button>`;
 
@@ -2743,7 +2749,7 @@ Object.assign(SIMPLE,{laugh:["If Yuh Laugh, Yuh Out","One person performs. Every
 VIEWS.laugh=simpleView('laugh');
 let genre='Mix all';const played=[];
 const mine=()=>(S.songs||[]).map(l=>{const[t,...a]=l.split(' - ');return[t.trim(),a.join(' - ').trim(),'My songs']});
-const songList=()=>{const all=[...Object.entries(SONGS).flatMap(([g,l])=>l.map(x=>[...x,g])),...mine()];return genre==='Mix all'?all:all.filter(x=>x[2]===genre)};
+const songList=()=>{const all=[...Object.entries(SONGS).flatMap(([g,l])=>l.map(x=>[...x,g])),...mine()];return (genre==='Mix all'?all:all.filter(x=>x[2]===genre)).filter(x=>!(S.family&&GROWN_SONGS.includes(x[0])))};
 function nextSong(){let l=songList(),fresh=l.filter(x=>!played.includes(x[0]));if(!fresh.length){played.length=0;fresh=l}EX.card=fresh[rnd(fresh.length)];played.push(EX.card[0])}
 const songView=()=>{if(EX.deck!=='song'){EX.deck='song';EX.show=false;nextSong()}const[t,a,g]=EX.card,q=encodeURIComponent(t+' '+a),genres=['Mix all',...Object.keys(SONGS),...(mine().length?['My songs']:[])];
  return `<div class="stage"><div class="row">${genres.map(x=>`<button class="q ${genre===x?'on':''}" data-a="genre" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div><h2>Finish di Tune · ${g}</h2><p class="banner" id="song">${esc(t)}</p><p class="big">${esc(a)}</p><div class="row"><a class="play" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q}">▶ Find on YouTube</a><a class="play" target="_blank" rel="noopener" href="https://open.spotify.com/search/${q}">▶ Find on Spotify</a></div>${teamPick()}<div class="row"><button class="g" data-a="songwin">Sang it right (+1)</button><button data-a="songnext">Next song</button><button class="q" data-a="songadd">➕ My songs</button></div>${EX.show?`<p>One song per line, like: <b>Song name - Singer</b></p><textarea id="mysongs" rows="6" aria-label="My songs" style="width:100%;font:inherit;border-radius:12px;padding:.5em">${esc((S.songs||[]).join('\n'))}</textarea><div class="row"><button class="g" data-a="songsave">Save my songs</button></div>`:''}${how('The DJ plays the song and pauses just before a line ends or the hook. The team sings what comes next. Press play to check.')}</div>`};
@@ -2852,7 +2858,7 @@ const GROWN={
  truth:["Truth: what's the worst date you've been on?","Dare: show the group the last photo you took.","Truth: what white lie do you tell most?","Dare: give a toast to someone you usually argue with."],
  taboo:[["Mortgage",["house","bank","loan","pay"]],["Hangover",["drink","headache","morning","night"]],["Dating",["love","boyfriend","girlfriend","dinner"]],["Boss",["work","office","manager","job"]]]
 };
-function deck(k){const gy=DECKS[k]||[],gen=GEN[k]||[];return[...(S.theme==='gen'?gen:S.theme==='gy'?gy:[...gy,...gen]),...(S.family?[]:GROWN[k]||[])]}
+function deck(k){const gy=DECKS[k]||[],gen=GEN[k]||[];return[...(S.theme==='gen'?gen:S.theme==='gy'?gy:[...gy,...gen]),...(S.family?[]:GROWN[k]||[])].filter(c=>!(S.family&&k==='taboo'&&c[0]==='Rum'))}
 
 const QUIZ_GEN={
  "Animal Kingdom":[["This animal says 'moo'","Cow"],["The tallest land animal","Giraffe"],["A baby frog is called this","Tadpole"],["The largest animal on Earth","Blue whale"],["The only mammal that can truly fly","Bat"]],
@@ -2895,6 +2901,32 @@ BARE.add('ears');
 Object.assign(ACT,{lstart:()=>{newLips();xTimer(60,showClock,()=>{})},lgot:()=>{add(EX.team,1);beep(880,.1);newLips()},lskip:()=>newLips(),ears:()=>{xStop();view='ears'},
  noise:()=>{noise?stopNoise():startNoise()},vol:d=>{loud=Math.max(0,Math.min(4,loud+ +d.v));if(noise)noise.g.gain.value=LOUD[loud]}});
 GROUPS['Big team games'].push(['lips','👄','Yuh Say What?!','Read my lips','q']);
+
+/* ===== Kids puzzle: tap two pieces to swap ===== */
+const sky=(a,b)=>`<rect width="300" height="300" fill="${a}"/><rect y="215" width="300" height="85" fill="${b}"/>`;
+const eye=(x,y)=>`<circle cx="${x}" cy="${y}" r="11" fill="#fff"/><circle cx="${x+3}" cy="${y}" r="5" fill="#111"/>`;
+const sun=(x,y)=>`<circle cx="${x}" cy="${y}" r="30" fill="#ffcc2f"/>`;
+const PICS=[
+['🦜','Parrot',sky('#8fd3ff','#3fae5a')+sun(250,48)+'<path d="M0 232H300V248H0Z" fill="#8a5a2b"/><path d="M120 200L70 290L150 225Z" fill="#1e63c6"/><ellipse cx="150" cy="155" rx="62" ry="82" fill="#d62d37"/><ellipse cx="132" cy="170" rx="30" ry="55" fill="#0a8f4a"/><circle cx="165" cy="85" r="46" fill="#d62d37"/><path d="M200 70Q255 85 205 125Q215 95 196 98Z" fill="#ffcc2f"/>'+eye(175,75)+'<circle cx="45" cy="70" r="18" fill="#ff7ab0"/>'],
+['🐠','Fish',sky('#37b6d9','#e8cf8a')+'<ellipse cx="145" cy="140" rx="85" ry="58" fill="#ff8a1f"/><path d="M215 140L285 80V200Z" fill="#d62d37"/><path d="M115 88L165 40L185 92Z" fill="#ffcc2f"/><path d="M150 95V185M185 105V175" stroke="#fff" stroke-width="12"/>'+eye(95,125)+'<g fill="none" stroke="#fff" stroke-width="5"><circle cx="45" cy="55" r="16"/><circle cx="75" cy="25" r="9"/></g><path d="M40 300Q10 250 45 200Q35 250 60 300Z" fill="#0a8f4a"/><path d="M225 255l15 28 30-2-22 22 6 5H215l8-20-24-20 28 4Z" fill="#ff5fa2"/>'],
+['🏠','House',sky('#9fdcff','#58b947')+sun(52,52)+'<rect x="70" y="135" width="130" height="105" fill="#ffd9a0"/><path d="M55 140L135 60L215 140Z" fill="#d62d37"/><rect x="118" y="180" width="36" height="60" fill="#8a5a2b"/><rect x="82" y="158" width="28" height="28" fill="#1e63c6"/><rect x="162" y="158" width="28" height="28" fill="#1e63c6"/><path d="M250 250Q265 170 245 110" stroke="#8a5a2b" stroke-width="16" fill="none"/><path d="M245 110q-45-25-65 15q35-20 65-15q-10-50-50-55q40 5 50 55q15-55 55-40q-40 0-55 40q40-15 55 30q-25-30-55-30Z" fill="#0a8f4a"/><circle cx="45" cy="262" r="14" fill="#ff5fa2"/><circle cx="105" cy="278" r="14" fill="#ffcc2f"/>'],
+['🚀','Rocket',sky('#1b2a6b','#6b4fa0')+'<circle cx="55" cy="65" r="34" fill="#eee6c8"/><circle cx="65" cy="55" r="8" fill="#c9bf98"/><path d="M150 25Q205 85 190 200H110Q95 85 150 25Z" fill="#f4f4f4"/><circle cx="150" cy="105" r="24" fill="#37b6d9" stroke="#d62d37" stroke-width="8"/><path d="M112 150L70 230L115 205ZM188 150L230 230L185 205Z" fill="#d62d37"/><path d="M122 202Q150 295 178 202Z" fill="#ff8a1f"/><circle cx="250" cy="90" r="22" fill="#ff7ab0"/><ellipse cx="250" cy="90" rx="38" ry="9" fill="none" stroke="#ffcc2f" stroke-width="5"/><path d="M260 240l7 17 18 2-14 12 4 18-15-10-15 10 4-18-14-12 18-2Z" fill="#ffcc2f"/><circle cx="35" cy="255" r="16" fill="#58b947"/>']];
+const PZ={pic:null,n:2,order:[],sel:-1,done:false};
+const pzSvg=(p,box)=>`<svg viewBox="${box}" preserveAspectRatio="none" aria-hidden="true">${PICS[p][2]}</svg>`;
+const pzStart=()=>{const a=[...Array(PZ.n*PZ.n).keys()];do{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}}while(a.filter((v,i)=>v===i).length>0);PZ.order=a;PZ.sel=-1;PZ.done=false};
+VIEWS.puzzle=()=>{if(PZ.pic===null)return `<h2>Pick a picture</h2><div class="pzpick">${PICS.map((p,i)=>`<button data-a="pzpic" data-v="${i}">${pzSvg(i,'0 0 300 300')}<b>${p[0]} ${p[1]}</b></button>`).join('')}</div>`;
+ const n=PZ.n,s=300/n;
+ return `<div class="pzbar">${[[2,'Easy: 4 pieces'],[3,'Harder: 9 pieces']].map(([v,l])=>`<button class="${n===v?'on':''}" data-a="pzsize" data-v="${v}">${l}</button>`).join('')}<button data-a="pzback">Other picture</button></div>
+ <p class="pzhelp">${PZ.done?'🎉 You did it! 🎉':'Tap one piece, then tap another to swap them'}</p>
+ <div class="pzwrap"><div class="pzboard${PZ.done?' done':''}" style="grid-template-columns:repeat(${n},1fr)">${PZ.order.map((v,i)=>`<button class="${v===i?'ok':''}${PZ.sel===i?' sel':''}" data-a="pz" data-v="${i}" aria-label="Piece ${i+1}">${pzSvg(PZ.pic,`${(v%n)*s} ${Math.floor(v/n)*s} ${s} ${s}`)}</button>`).join('')}</div>
+ <div class="pzhint"><span>Make it look like this</span>${pzSvg(PZ.pic,'0 0 300 300')}</div></div>
+ ${PZ.done?'<div class="pzbar"><button data-a="pzagain">Play again</button></div>':''}`};
+Object.assign(ACT,{pzpic:d=>{PZ.pic=+d.v;pzStart()},pzsize:d=>{PZ.n=+d.v;pzStart()},pzback:()=>{PZ.pic=null},pzagain:()=>pzStart(),
+ pz:d=>{const i=+d.v,o=PZ.order;if(PZ.done||o[i]===i)return;if(PZ.sel<0||PZ.sel===i){PZ.sel=PZ.sel===i?-1:i;return}const j=PZ.sel;[o[i],o[j]]=[o[j],o[i]];PZ.sel=-1;beep(o[i]===i||o[j]===j?880:300,.1);if(o.every((v,k)=>v===k)){PZ.done=true;beep(1040,.4,'sine')}}});
+GROUPS['Little ones (5 and up)']=[['puzzle','🧩','Picture Puzzle','Tap two to swap','g']];
+
+/* Kids mode: every game except the drinking one, without grown-up songs or words */
+const GROWN_SONGS=['Rum Till I Die','Red Red Wine','Murder She Wrote','Boombastic','Kiss','Careless Whisper'];
 
 // One listener for every button (event delegation)
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(ACT[b.dataset.a](b.dataset)!==false)render()});
